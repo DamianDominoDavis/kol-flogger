@@ -29,6 +29,5 @@ Though it suggests which mini is your best offense, Flogger is not for automatin
 - `flogger recolor` — change colorblind modes
 
 ##### Roadmap:
-1. show summary of gained/lost loot
-2. move CLI controls to relay form
-3. filter stats by opponent
+1. move CLI controls to relay form
+2. filter stats by opponent
