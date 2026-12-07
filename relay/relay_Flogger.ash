@@ -293,19 +293,6 @@ string footer_stats(scoreboard board) {
 	return outro;
 }
 
-string with_commas(int n) {
-	string digits = n.to_string();
-	int start = digits.starts_with("-") ? 1 : 0;
-	string out = start == 1 ? "-" : "";
-	int len = digits.length() - start;
-	for i from 0 to len - 1 {
-		if (i > 0 && (len - i) % 3 == 0)
-			out += ",";
-		out += digits.char_at(start + i);
-	}
-	return out;
-}
-
 string loot_table(string title, string id, fite[int] fights) {
 	string body;
 	int sum;
@@ -315,11 +302,11 @@ string loot_table(string title, string id, fite[int] fights) {
 		body += `<tr>`
 			+ `<td>{get_player_name(f.opponent).entity_encode()}</td>`
 			+ `<td>{to_string(f.prize).entity_encode()}</td>`
-			+ `<td>{with_commas(price)}</td>`
+			+ `<td>{to_string(price, "%,d")}</td>`
 			+ `</tr>`;
 	}
 	return `<table id="{id}" class="flogger-loot" style="display:none;vertical-align:top">`
-		+ `<caption>{title}: {fights.count()} items (~{with_commas(sum)} meat)</caption>`
+		+ `<caption>{title}: {to_string(count(fights), "%,d")} items (~{to_string(sum, "%,d")} meat)</caption>`
 		+ `<thead><tr><th>Who</th><th>What</th><th>How Much</th></tr></thead>`
 		+ `<tbody id="{id}-body">{body}</tbody>`
 		+ `</table>`;
