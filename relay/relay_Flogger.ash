@@ -18,6 +18,8 @@ record scoreboard {
 	int perfect;
 	int total_attacks;
 	int total_defends;
+	fite[int] gained;
+	fite[int] lost;
 };
 
 // gradient from A to gray to B
@@ -140,6 +142,15 @@ scoreboard with_totals(scoreboard board) {
 	return board;
 }
 
+// attacker keeps the prize only by winning the fight
+scoreboard note_loot(scoreboard board, fite f) {
+	if (f.attacking && f.won())
+		board.gained[board.gained.count()] = f;
+	else
+		board.lost[board.lost.count()] = f;
+	return board;
+}
+
 scoreboard score_memory(string[int] memory, int freshness) {
 	scoreboard board;
 	int skipThisMany = memory.count() - freshness;
@@ -153,6 +164,8 @@ scoreboard score_memory(string[int] memory, int freshness) {
 		board.substats += f.substats;
 		board.swagger += f.swagger;
 		board.perfect += to_int(f.flawless());
+		if (f.prize != $item[none])
+			board = board.note_loot(f);
 		foreach mini,winner in f.rounds
 			board.scores[mini, f.attacking, winner=='W']++;
 	}
@@ -164,6 +177,14 @@ string page_css() {
 		"table table table tr td { white-space: normal; vertical-align: middle!important; padding: 0.5px 2px; } "+
 		"table table table tr td:nth-child(n-3) { vertical-align: bottom; } "+
 		"table table table td span { display:block; width:8em; border: 1px solid black; padding: 2px 0; font-weight: bold; color: white; text-shadow: 0px 0px 5px black;}"+
+		"#flogger-loot { display: flex; justify-content: center; align-items: flex-start; gap: 0.75em; width: 100%; box-sizing: border-box; } "+
+		"table.flogger-loot { box-sizing: border-box; width: calc(50% - 0.375em); min-width: 0; table-layout: fixed; vertical-align: top; border-collapse: collapse; margin: 0 0 0.4em; } "+
+		"table.flogger-loot caption { font-weight: bold; padding-bottom: 0.3em; } "+
+		"table.flogger-loot th, table.flogger-loot td { border: 1px solid black; padding: 2px 6px; text-align: left; } "+
+		"table.flogger-loot th { cursor: pointer; } "+
+		"table.flogger-loot th:nth-child(1), table.flogger-loot td:nth-child(1) { width: 8em; white-space: normal; overflow-wrap: break-word; word-wrap: break-word; } "+
+		"table.flogger-loot th:nth-child(2), table.flogger-loot td:nth-child(2) { white-space: normal; overflow-wrap: break-word; word-wrap: break-word; } "+
+		"table.flogger-loot th:nth-child(3), table.flogger-loot td:nth-child(3) { width: 11ch; white-space: nowrap; } "+
 		"</style>";
 }
 
@@ -268,8 +289,81 @@ string footer_stats(scoreboard board) {
 	if (attacks_won > 0)
 		outro += `<small>Average Win: {(board.fame.to_float()/attacks_won).to_string('%+.1f')} fame, {(board.swagger.to_float()/attacks_won).to_string("%.1f")} swagger (including a {(board.perfect * 100.0 / attacks_won).to_string("%.1f")}% chance of flawless victory)</small><br />`;
 	if (fights > 0)
-		outro += `<span><small>Net: {board.fame.to_string('%+d')} fame, {board.swagger} swagger ({board.perfect} from flawless victory), {board.winningness.to_string('%+d')} winningness, and {board.substats} substats</small>`;
+		outro += `<span><small>Net: {board.fame.to_string('%+d')} fame, {board.swagger} swagger ({board.perfect} from flawless victory), {board.winningness.to_string('%+d')} winningness, and {board.substats} substats</small></span>`;
 	return outro;
+}
+
+string with_commas(int n) {
+	string digits = n.to_string();
+	int start = digits.starts_with("-") ? 1 : 0;
+	string out = start == 1 ? "-" : "";
+	int len = digits.length() - start;
+	for i from 0 to len - 1 {
+		if (i > 0 && (len - i) % 3 == 0)
+			out += ",";
+		out += digits.char_at(start + i);
+	}
+	return out;
+}
+
+string loot_table(string title, string id, fite[int] fights) {
+	string body;
+	int sum;
+	foreach i, f in fights {
+		int price = historical_price(f.prize);
+		sum += price;
+		body += `<tr>`
+			+ `<td>{get_player_name(f.opponent).entity_encode()}</td>`
+			+ `<td>{to_string(f.prize).entity_encode()}</td>`
+			+ `<td>{with_commas(price)}</td>`
+			+ `</tr>`;
+	}
+	return `<table id="{id}" class="flogger-loot" style="display:none;vertical-align:top">`
+		+ `<caption>{title}: {fights.count()} items (~{with_commas(sum)} meat)</caption>`
+		+ `<thead><tr><th>Who</th><th>What</th><th>How Much</th></tr></thead>`
+		+ `<tbody id="{id}-body">{body}</tbody>`
+		+ `</table>`;
+}
+
+string loot_script() {
+	return "<script>"
+		+ "function toggleFloggerLoot(){"
+		+ "var ids=['flogger-gained','flogger-lost'];"
+		+ "for(var i=0;i<ids.length;i++){"
+		+ "var el=document.getElementById(ids[i]);"
+		+ "if(!el) continue;"
+		+ "el.style.display=el.style.display==='none'?'inline-table':'none';"
+		+ "}"
+		+ "return false;"
+		+ "}"
+		+ "document.querySelectorAll('table.flogger-loot').forEach((table) => {"
+		+ "table.querySelectorAll('th').forEach((th, col) => {"
+		+ "th.onclick = () => {"
+		+ "const tbody = th.closest('table').tBodies[0];"
+		+ "const rows = [...tbody.rows];"
+		+ "const asc = th.dataset.asc !== 'true';"
+		+ "rows.sort((a, b) => {"
+		+ "const rawX = a.cells[col].textContent.trim();"
+		+ "const rawY = b.cells[col].textContent.trim();"
+		+ "const x = rawX.replace(/,/g, '');"
+		+ "const y = rawY.replace(/,/g, '');"
+		+ "return (isNaN(x - y) ? rawX.localeCompare(rawY) : x - y) * (asc ? 1 : -1);"
+		+ "});"
+		+ "rows.forEach(row => tbody.appendChild(row));"
+		+ "th.dataset.asc = asc;"
+		+ "};"
+		+ "});"
+		+ "});"
+		+ "</script>";
+}
+
+string loot_section(scoreboard board) {
+	return `<br /><a href="#" onclick="return toggleFloggerLoot();">Show/Hide Loot</a></p>`
+		+ `<div id="flogger-loot">`
+		+ loot_table("Gained", "flogger-gained", board.gained)
+		+ loot_table("Lost", "flogger-lost", board.lost)
+		+ `</div>`
+		+ loot_script();
 }
 
 string color_option(string value, string label, string colors) {
@@ -277,7 +371,7 @@ string color_option(string value, string label, string colors) {
 }
 
 string prefs_form(flogger_prefs prefs) {
-	return `</p><form>Score `
+	return `<form>Score `
 		+ `<input type="text" id="freshness" name="freshness" value="{prefs.freshness}" size="5" maxlength="4" /> `
 		+ `<label for="freshness"> latest fights.</label><br />`
 		+ `Show <select name="colors" id="colors">`
@@ -292,12 +386,12 @@ string prefs_form(flogger_prefs prefs) {
 }
 
 string nav_links() {
-	return `<a href="peevpee.php?place=logs&mevs=0&oldseason=0&showmore=1">Archives</a> &mdash; <a href="peevpee.php">Back to The Colosseum</a></span></center>`
+	return `<a href="peevpee.php?place=logs&mevs=0&oldseason=0&showmore=1">Archives</a> &mdash; <a href="peevpee.php">Back to The Colosseum</a></center>`
 		+ "</td></tr></table></td></tr></table></span></center></body></html>";
 }
 
 string page_foot(scoreboard board, flogger_prefs prefs) {
-	return footer_stats(board) + prefs_form(prefs) + nav_links();
+	return footer_stats(board) + loot_section(board) + prefs_form(prefs) + nav_links();
 }
 
 void render_flogger(string page, scoreboard board, flogger_prefs prefs) {
