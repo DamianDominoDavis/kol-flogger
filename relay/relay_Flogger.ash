@@ -177,8 +177,9 @@ string page_css() {
 		"table table table tr td { white-space: normal; vertical-align: middle!important; padding: 0.5px 2px; } "+
 		"table table table tr td:nth-child(n-3) { vertical-align: bottom; } "+
 		"table table table td span { display:block; width:8em; border: 1px solid black; padding: 2px 0; font-weight: bold; color: white; text-shadow: 0px 0px 5px black;}"+
-		"#flogger-loot { display: flex; justify-content: center; align-items: flex-start; gap: 0.75em; width: 100%; box-sizing: border-box; } "+
-		"table.flogger-loot { box-sizing: border-box; width: calc(50% - 0.375em); min-width: 0; table-layout: fixed; vertical-align: top; border-collapse: collapse; margin: 0 0 0.4em; } "+
+		"#flogger-loot { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; gap: 0.75em; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; } "+
+		".flogger-loot-col { flex: 1 1 0%; width: 0; min-width: 0; overflow: hidden; box-sizing: border-box; } "+
+		"table.flogger-loot { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; margin: 0 0 0.4em; } "+
 		"table.flogger-loot caption { font-weight: bold; padding-bottom: 0.3em; } "+
 		"table.flogger-loot th, table.flogger-loot td { border: 1px solid black; padding: 2px 6px; text-align: left; } "+
 		"table.flogger-loot th { cursor: pointer; } "+
@@ -293,11 +294,13 @@ string footer_stats(scoreboard board) {
 	return outro;
 }
 
-string loot_table(string title, string id, fite[int] fights) {
+string loot_table(string title, string id, fite[int] fights, boolean negative) {
 	string body;
 	int sum;
 	foreach i, f in fights {
 		int price = historical_price(f.prize);
+		if (negative)
+			price = -price;
 		sum += price;
 		body += `<tr>`
 			+ `<td>{get_player_name(f.opponent).entity_encode()}</td>`
@@ -305,22 +308,21 @@ string loot_table(string title, string id, fite[int] fights) {
 			+ `<td>{to_string(price, "%,d")}</td>`
 			+ `</tr>`;
 	}
-	return `<table id="{id}" class="flogger-loot" style="display:none;vertical-align:top">`
-		+ `<caption>{title}: {to_string(count(fights), "%,d")} items (~{to_string(sum, "%,d")} meat)</caption>`
+	return `<div class="flogger-loot-col" style="display:none">`
+		+ `<table id="{id}" class="flogger-loot">`
+		+ `<caption>{title}: {to_string(count(fights), "%,d")} items ({to_string(sum, "%,d")} meat)</caption>`
 		+ `<thead><tr><th>Who</th><th>What</th><th>How Much</th></tr></thead>`
 		+ `<tbody id="{id}-body">{body}</tbody>`
-		+ `</table>`;
+		+ `</table></div>`;
 }
 
 string loot_script() {
 	return "<script>"
 		+ "function toggleFloggerLoot(){"
-		+ "var ids=['flogger-gained','flogger-lost'];"
-		+ "for(var i=0;i<ids.length;i++){"
-		+ "var el=document.getElementById(ids[i]);"
-		+ "if(!el) continue;"
-		+ "el.style.display=el.style.display==='none'?'inline-table':'none';"
-		+ "}"
+		+ "var cols=document.querySelectorAll('#flogger-loot .flogger-loot-col');"
+		+ "var show=cols.length&&cols[0].style.display==='none';"
+		+ "for(var i=0;i<cols.length;i++)"
+		+ "cols[i].style.display=show?'block':'none';"
 		+ "return false;"
 		+ "}"
 		+ "document.querySelectorAll('table.flogger-loot').forEach((table) => {"
@@ -344,11 +346,11 @@ string loot_script() {
 		+ "</script>";
 }
 
-string loot_section(scoreboard board) {
+string loot_section(scoreboard board, boolean negative) {
 	return `<br /><a href="#" onclick="return toggleFloggerLoot();">Show/Hide Loot</a></p>`
 		+ `<div id="flogger-loot">`
-		+ loot_table("Gained", "flogger-gained", board.gained)
-		+ loot_table("Lost", "flogger-lost", board.lost)
+		+ loot_table("Gained", "flogger-gained", board.gained, false)
+		+ loot_table("Lost", "flogger-lost", board.lost, negative)
 		+ `</div>`
 		+ loot_script();
 }
@@ -378,7 +380,7 @@ string nav_links() {
 }
 
 string page_foot(scoreboard board, flogger_prefs prefs) {
-	return footer_stats(board) + loot_section(board) + prefs_form(prefs) + nav_links();
+	return footer_stats(board) + loot_section(board, true) + prefs_form(prefs) + nav_links();
 }
 
 void render_flogger(string page, scoreboard board, flogger_prefs prefs) {
