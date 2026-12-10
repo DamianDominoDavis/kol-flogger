@@ -361,7 +361,7 @@ string color_option(string value, string label, string colors) {
 
 string prefs_form(flogger_prefs prefs) {
 	return `<form>Score `
-		+ `<input type="text" id="freshness" name="freshness" value="{prefs.freshness}" size="5" maxlength="4" /> `
+		+ `<input type="text" id="freshness" name="freshness" value="{prefs.freshness}" size="5" maxlength="5" /> `
 		+ `<label for="freshness"> latest fights.</label><br />`
 		+ `Show <select name="colors" id="colors">`
 			+ color_option("noblue", "green/red", prefs.colors)
