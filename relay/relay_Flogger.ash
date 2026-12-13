@@ -109,27 +109,25 @@ void write_compact_warning(string page) {
 	page.write();
 }
 
-void announce_uncached(string[int] log, string[int] memory) {
+void cache_new_fites(string[int] log, string[int] memory) {
 	int gonna;
 	foreach i,s in log if (i != 0)
 		if (!(memory contains lid_of(s)))
 			gonna++;
 	if (gonna > 0)
 		print('flogger caching '+gonna+' new recent fites...');
-}
-
-void cache_new_fites(string[int] log, string[int] memory) {
 	int got;
 	foreach i,s in log if (i != 0) {
 		int L = lid_of(s);
 		if (!(memory contains L)) {
 			memory[L] = examine_fite(L).with_archive_stats(s).as_string();
-			if (++got % 10 == 0)
+			if (++got % 10 == 0) {
+				print(`{got} / {gonna}`);
 				map_to_file(memory, cache_file);
+			}
 		}
 	}
-	if (got > 0)
-		print('flogger done');
+	print('flogger done.');
 }
 
 scoreboard with_totals(scoreboard board) {
@@ -288,7 +286,7 @@ string footer_stats(scoreboard board) {
 	float fights = attacks_won + board.cumulative[true,false];
 	string outro = `</tr></table><center><p>`;
 	if (attacks_won > 0)
-		outro += `<small>Average Win: {(board.fame.to_float()/attacks_won).to_string('%+.1f')} fame, {(board.swagger.to_float()/attacks_won).to_string("%.1f")} swagger (including a {(board.perfect * 100.0 / attacks_won).to_string("%.1f")}% chance of flawless victory)</small><br />`;
+		outro += `<small>Average Win: {(board.fame.to_float()/attacks_won).to_string('%+.1f')} fame, {(to_float(board.swagger - board.cumulative[true,false])/attacks_won).to_string("%.1f")} swagger (including a {(board.perfect * 100.0 / attacks_won).to_string("%.1f")}% chance of flawless victory)</small><br />`;
 	if (fights > 0)
 		outro += `<span><small>Net: {board.fame.to_string('%+d')} fame, {board.swagger} swagger ({board.perfect} from flawless victory), {board.winningness.to_string('%+d')} winningness, and {board.substats} substats</small></span>`;
 	return outro;
@@ -391,31 +389,38 @@ void render_flogger(string page, scoreboard board, flogger_prefs prefs) {
 	page_foot(board, prefs).write();
 }
 
-void main() {
+void action(boolean headless) {
 	string page = visit_url("peevpee.php?place=rules").to_string();
 	string[int] log = load_fight_log();
+	string[int] memory;
+	flogger_prefs prefs;
+	scoreboard board;
 
 	if (season_int() == 0 || log.count() < 2) {
-		page.write();
+		print("no fights to scan. not fighting? null season?", "red");
+		if (!headless)
+			page.write();
 		return;
 	}
 	if (compact_mode(log)) {
-		write_compact_warning(page);
+		print("turn off compact mode in your vanilla kol options.", "red");
+		if (!headless)
+			write_compact_warning(page);
 		return;
 	}
-
-	string[int] memory;
 	file_to_map(cache_file, memory);
-	announce_uncached(log, memory);
-
-	flogger_prefs prefs;
-	scoreboard board;
-	try {
+	try
 		cache_new_fites(log, memory);
+	finally {
+		map_to_file(memory, cache_file);
+		if (headless)
+			return;
 		prefs = read_prefs();
 		board = score_memory(memory, prefs.freshness);
-	} finally {
-		map_to_file(memory, cache_file);
 		render_flogger(page, board, prefs);
 	}
+}
+
+void main(string... args) {
+	action(args.count() > 0 && args[0].group_string("(?i)headless").count() > 0);
 }
