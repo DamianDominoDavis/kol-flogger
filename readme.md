@@ -27,6 +27,7 @@ Though it suggests which mini is your best offense, Flogger is not for automatin
 - `flogger purge` — empty the cache and prepare to rescan
 - `flogger backup` — copy cache to a backup safe from `purge`
 - `flogger recolor` — change colorblind modes
+- `relay_flogger headless` — scan and save new fites without calculating anything or rendering results
 
 ##### Roadmap:
 1. move CLI controls to relay form
