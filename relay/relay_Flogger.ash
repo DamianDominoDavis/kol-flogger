@@ -12,6 +12,7 @@ record scoreboard {
 	int[string,boolean,boolean] scores;
 	int[boolean,boolean] cumulative;
 	int fame;
+	int fame_taken;
 	int substats;
 	int swagger;
 	int winningness;
@@ -158,6 +159,8 @@ scoreboard score_memory(string[int] memory, int freshness) {
 		fite f = memory[L].from_string(debug_fite_ids contains L);
 		board.cumulative[f.attacking, f.won()]++;
 		board.fame += f.fame;
+		if (f.attacking && f.won())
+			board.fame_taken += f.fame;
 		board.winningness += to_int(f.attacking) * (f.won() ? 1 : -1);
 		board.substats += f.substats;
 		board.swagger += f.swagger;
@@ -286,7 +289,7 @@ string footer_stats(scoreboard board) {
 	float fights = attacks_won + board.cumulative[true,false];
 	string outro = `</tr></table><center><p>`;
 	if (attacks_won > 0)
-		outro += `<small>Average Win: {(board.fame.to_float()/attacks_won).to_string('%+.1f')} fame, {(to_float(board.swagger - board.cumulative[true,false])/attacks_won).to_string("%.1f")} swagger (including a {(board.perfect * 100.0 / attacks_won).to_string("%.1f")}% chance of flawless victory)</small><br />`;
+		outro += `<small>Average Win: {(board.fame_taken.to_float()/attacks_won).to_string('%+.1f')} fame, {(to_float(board.swagger - board.cumulative[true,false])/attacks_won).to_string("%.1f")} swagger (including a {(board.perfect * 100.0 / attacks_won).to_string("%.1f")}% chance of flawless victory)</small><br />`;
 	if (fights > 0)
 		outro += `<span><small>Net: {board.fame.to_string('%+d')} fame, {board.swagger} swagger ({board.perfect} from flawless victory), {board.winningness.to_string('%+d')} winningness, and {board.substats} substats</small></span>`;
 	return outro;
