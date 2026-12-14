@@ -98,7 +98,7 @@ fite examine_fite(int lid, boolean debug) {
 	string[int] minis = combat.xpath("//tr[@class='mini']/td/center");
 	string[int] attacker_results = combat.xpath("//tr[@class='mini']/td[1]");
 	string[int] defender_results = combat.xpath("//tr[@class='mini']/td[3]");
-	string[int,int] loot_maybe = combat.group_string("<td.+?You acquire an item: (.+)</td>");
+	string[int,int] loot_maybe = combat.group_string("<td.+?You acquire an item: (.+?)</td>");
 	fite out;
 	out.attacking = (my_name().to_lower_case() == fighters[0].to_lower_case());
 	out.opponent = (out.attacking ? playerids[1] : playerids[0]).split_string("=")[1].to_int();
@@ -107,7 +107,8 @@ fite examine_fite(int lid, boolean debug) {
 		out.rounds[minis[i]] = win_lose_draw(out.attacking, attacker_results[i].contains_text("youwin"), defender_results[i].contains_text("youwin"));
 	}
 	if (count(loot_maybe) > 0) {
-		string prize = loot_maybe[0,1].group_string("<b>(.+)<font size=1")[0,1].group_string("(.+)</b>")[0,1];
+		// use link's <font size=1> is added by the relay, not by headless visit_url
+		string prize = loot_maybe[0,1].group_string("<b>([^<]*)</b>")[0,1];
 		out.prize = to_item(prize);
 	}
 	if (debug) {
